@@ -9,7 +9,9 @@
 ; qemu-system-i386 -cpu pentium2 -m 1g -fda boot.img -monitor stdio -device VGA (запуск эмулятора)
 
 
-SECTORS_TO_READ equ (N + 511) / 512
+SECTORS_TO_READ     equ (N + 511) / 512
+KERNEL_DATA_SEGMENT equ 0x10
+TSS_SEGMENT         equ 0x28
 
 
 [BITS 16]
@@ -110,60 +112,21 @@ next:
     mov fs, ax
     mov gs, ax
 
+    mov ax, TSS_SEGMENT
+    ltr ax
+
     call kernel_entry
 
 
 done:
     jmp done
 
-; [GLOBAL cli]
-; cli:
-;     cli
-;     ret
-
-
-; [GLOBAL sti]
-; sti:
-;     sti
-;     ret
-
 [GLOBAL lidt]
 lidt:
     mov eax, dword [esp + 4]
     lidt [eax]
     ret
-
-; [EXTERN universal_handler]
-; [GLOBAL collect_context]
-; collect_context:
-;     push ds
-;     push es
-;     push fs
-;     push gs
-;     pusha
-;     cld
-
-;     mov ax, 0x10
-;     mov ss, ax
-;     mov ds, ax
-;     mov es, ax
-;     mov fs, ax
-;     mov gs, ax
-
-;     mov ebx, esp
-;     and esp, 0xFFFFFFF0
-;     sub esp, 12
-;     push ebx
-;     call universal_handler
-
-;     mov esp, ebx
-;     popa
-;     pop gs
-;     pop fs
-;     pop es
-;     pop ds
-;     add esp, 8  ; vector and error code 
-;     iret
+    
 
 [GLOBAL outb]
 outb:
@@ -208,14 +171,15 @@ msg_2: db "Max cylinder is 79. Cant access 80", 0x0A, 0x0D, 0x0
 
 
 gdt_descriptor: 
-    dw 0x17
+    dw gdt_end - gdt - 1
     dd gdt
     
 align 8
 
 gdt:
     dq 0                    ; null segment descriptor
-    .code_descriptor:           
+[GLOBAL KernelCodeDesc]
+KernelCodeDesc:           
         dw 0xFFFF           ; first 4 numbers of limit (right 4 numbers from 0xFFFFF)
         dw 0                ; first 2 numbers of base
         db 0                ; third number of base
@@ -223,13 +187,47 @@ gdt:
         db 0b11001111       ; in order: G=1, D=1, fixed=0, AVL=0, high bit of limit = 0b1111
         db 0                ; high bit of base = 0
     
-    .data_descriptor:
+    .KernelDataDesc:
         dw 0xFFFF           ; least 4 numbers of limit (right 4 numbers from 0xFFFFF)
         dw 0                ; first 2 numbers of base
         db 0                ; third number of base
         db 0b10010010       ; in order: P=1, DPL=00, S=1, Type=0b0010(W enabled)
         db 0b11001111       ; in order: G=1, B=1, fixed=0, AVL=0, high bit of limit = 0b1111
         db 0                ; high bit of base = 0
+
+    .UserCodeDesc:           
+        dw 0xFFFF           ; first 4 numbers of limit (right 4 numbers from 0xFFFFF)
+        dw 0                ; first 2 numbers of base
+        db 0                ; third number of base
+        db 0b11111010       ; in order: P=1, DPL=11, S=1, Type=0b1010(R enabled)
+        db 0b11001111       ; in order: G=1, D=1, fixed=0, AVL=0, high bit of limit = 0b1111
+        db 0                ; high bit of base = 0
+
+    .UserDataDesc:
+        dw 0xFFFF           ; least 4 numbers of limit (right 4 numbers from 0xFFFFF)
+        dw 0                ; first 2 numbers of base
+        db 0                ; third number of base
+        db 0b11110010       ; in order: P=1, DPL=11, S=1, Type=0b0010(W enabled)
+        db 0b11001111       ; in order: G=1, B=1, fixed=0, AVL=0, high bit of limit = 0b1111
+        db 0
+    .TssDesc:
+        dw 0x67             ; size(tss) - 1
+        dw tss              ; address[0:16]     (16 bits is enough because it is located in VBR)
+        db 0                ; address[16:24]    (16 bits is enough because it is located in VBR)
+        db 0b10001001       ; in order: P=1, DPL = 00, fixed=0, type=1001
+        db 0b00000000       ; in order: G=0, fixed=00, AVL=0, limit[16:20] = 0000
+        db 0                ; address[24:32]    (16 bits is enough because it is located in VBR)
+gdt_end
+
+tss:
+    dd 0
+    dd 0x7c00
+    dw KERNEL_DATA_SEGMENT
+    dw 0
+    times 22 dd 0
+    dw 0 
+    dw 0x68
+
 
 
 times 510-($-$$) db 0

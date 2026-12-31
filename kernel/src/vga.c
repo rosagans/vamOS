@@ -22,7 +22,7 @@ void vga_clear_screen() {
 
 
 void vga_print_char(unsigned char c, size_t x, size_t y) {
-    assert(x >= 0 && x <= 80 && y >= 0 && y <= 25)
+    assert(x >= 0 && x < 80 && y >= 0 && y < 25)
     symbol_t* address = (symbol_t*) START_ADDRESS;
     int index = y * 80 + x;
     address[index] = create_symbol(c, VGA_COLOR_GREEN, VGA_COLOR_BLACK);

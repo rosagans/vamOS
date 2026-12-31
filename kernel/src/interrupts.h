@@ -41,19 +41,25 @@ typedef struct {
     u32     cs;
     // u8     eflags[32];
 
-    u32      CF              : 1;
-    u32      reserved1       : 1;
-    u32      PF              : 1;
-    u32      reserved2       : 1;
-    u32      AF              : 1;
-    u32      reserved3       : 1;
-    u32      ZF              : 1;
-    u32      SF              : 1;
-    u32      TF              : 1;
-    u32      IF              : 1;
-    u32      DF              : 1;
-    u32      OF              : 1;
-    u32      rest_flags      : 20;
+    u32     CF              : 1;
+    u32     reserved1       : 1;
+    u32     PF              : 1;
+    u32     reserved2       : 1;
+    u32     AF              : 1;
+    u32     reserved3       : 1;
+    u32     ZF              : 1;
+    u32     SF              : 1;
+    u32     TF              : 1;
+    u32     IF              : 1;
+    u32     DF              : 1;
+    u32     OF              : 1;
+    u32     IOPL            : 2;
+    u32     rest_flags      : 18;
+
+    // Optimal part: exists only when collected from user to kernel
+    u32     user_esp;
+    u16     user_ss;
+    u16     padding;
 
 } context;
 
@@ -71,7 +77,7 @@ typedef struct {
 typedef void (*interrupt_handler_t)(context* ctx);
 
 void universal_handler(context* ctx);
-void init_interrupts(u8 GATE_TYPE);
+void init_interrupts(u8 GATE_TYPE, u8 special_vector);
 void set_interrupt_handler(u8 vector, interrupt_handler_t handler);
 
 

@@ -1,11 +1,11 @@
 #include "interrupts.h"
-#include "allocator.h"
+#include "allocator_undead.h"
 #include "memory.h"
 #include "panic.h"
 
 
 static tramplin* generate_tramplins();
-static void* generate_int_descriptors(tramplin* tramplins, u8 GATE_TYPE);
+static void* generate_int_descriptors(tramplin* tramplins, u8 GATE_TYPE, u8 special_vector);
 static int contains(int arr[], int size, int target);
 static int generate_push_u8(char* address, u8 value);
 static int generate_jmp(char* address, void(*func_ptr)(void));
@@ -65,12 +65,12 @@ void set_interrupt_handler(u8 vector, interrupt_handler_t handler) {
 }
 
 
-void init_interrupts(u8 GATE_TYPE) {
+void init_interrupts(u8 GATE_TYPE, u8 special_vector) {
     for (int i = 0; i < 256; i++) {
         handlers[i] = default_handler;
     }
     tramplin* tramplins = generate_tramplins();
-    void* idt = generate_int_descriptors(tramplins, GATE_TYPE);
+    void* idt = generate_int_descriptors(tramplins, GATE_TYPE, special_vector);
     idtr_reg* idtr = malloc_undead(6, 1);
     idtr->limit = 256 * 8 - 1;
     idtr->addr = (u32) idt;
@@ -93,7 +93,7 @@ static tramplin* generate_tramplins() {
     return tramplins;
 }
 
-static void* generate_int_descriptors(tramplin* tramplins, u8 GATE_TYPE) {
+static void* generate_int_descriptors(tramplin* tramplins, u8 GATE_TYPE, u8 special_vector) {
     interrupt_descriptor* idt = malloc_undead(8 * 256, 8);
     for (int i = 0; i < 256; i++) {
         u32 tramplin_addr = (u32) &tramplins[i];
@@ -109,7 +109,7 @@ static void* generate_int_descriptors(tramplin* tramplins, u8 GATE_TYPE) {
         cur_int_desc->type                   = GATE_TYPE;
         cur_int_desc->D                      = 1;
         cur_int_desc->zero1b                 = 0;
-        cur_int_desc->DPL                    = 0;
+        cur_int_desc->DPL                    = 0 ? special_vector != i : 3;
         cur_int_desc->P                      = 1;
         cur_int_desc->offset_31_16           = tramplin_addr_high;
     }

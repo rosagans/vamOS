@@ -1,5 +1,5 @@
-#ifndef ALLOCATOR_H
-#define ALLOCATOR_H
+#ifndef ALLOCATOR_UNDEAD_H
+#define ALLOCATOR_UNDEAD_H
 
 #include <stddef.h>
 

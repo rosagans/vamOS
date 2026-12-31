@@ -15,6 +15,8 @@ cursor_t CURSOR = (cursor_t) {
 static void print_hex(unsigned int value);
 static void print_dec(int value);
 
+extern void done();
+
 
 void init_printer() {
     vga_clear_screen();
@@ -91,6 +93,7 @@ void vprintf(const char* fmt, va_list args) {
 static void print_dec(int value) {
     if (value == 0) {
         putchar('0');
+        // done();
         return;
     }
 
